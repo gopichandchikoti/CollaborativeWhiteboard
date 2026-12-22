@@ -184,6 +184,39 @@ it('loads the restored generation immediately while older sockets are still clos
   }
 });
 
+it('reconnects only the member whose role changed and leaves everyone else editing', async () => {
+  const workspaces = (await (await call('workspaces')).json()) as Workspace[];
+  const shared = (await (
+    await call('boards', 'POST', { workspaceId: workspaces[0].id, title: 'Shared' })
+  ).json()) as Board;
+  const member = await app.get(Auth).register({ ...credentials, email: 'role-member@example.test' });
+  const memberCookie = `whiteboard_session=${member.token}`;
+  app.get(Storage).run('INSERT INTO access VALUES(?,?,?)', shared.id, member.user.id, 'editor');
+  const ownerPeer = await connect(base, shared.id, cookie);
+  const memberPeer = await connect(base, shared.id, memberCookie);
+  const closed = new Promise<number>((resolve) => memberPeer.socket.on('close', resolve));
+  let next: Awaited<ReturnType<typeof connect>> | undefined;
+  const doc = new Y.Doc();
+  try {
+    const path = `boards/${shared.id}/members/${member.user.id}`;
+    expect((await call(path, 'POST', { role: 'viewer' })).status).toBe(201);
+    expect(await closed).toBe(1012);
+    const note = item();
+    doc.getMap('items').set(note.id, note);
+    ownerPeer.socket.send(packet(doc));
+    await waitUntil(() => ownerPeer.messages.some((message) => message.type === 'ack'));
+    next = await connect(base, shared.id, memberCookie);
+    const peer = next;
+    await waitUntil(() => peer.messages.some((message) => message.type === 'sync'));
+    expect(peer.messages.find((message) => message.type === 'sync')).toMatchObject({ role: 'viewer', generation: 0 });
+  } finally {
+    ownerPeer.socket.terminate();
+    memberPeer.socket.terminate();
+    next?.socket.terminate();
+    doc.destroy();
+  }
+});
+
 it('bounds pending invitations and membership without consuming a refused invitation', async () => {
   const store = app.get(Storage);
   const candidate = await app.get(Auth).register({ ...credentials, email: 'candidate@example.test' });

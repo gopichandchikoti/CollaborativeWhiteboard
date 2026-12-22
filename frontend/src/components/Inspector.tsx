@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { Copy, Layers, Trash2 } from 'lucide-react';
 import { BoardItem } from '../types/board';
 import { t } from '../lib/content';
@@ -15,6 +16,14 @@ interface InspectorProps {
   onBack: () => void;
 }
 export function Inspector({ item, onChange, onDelete, onDuplicate, editing, onFront, onBack }: InspectorProps) {
+  const form = useRef<HTMLFormElement>(null);
+  const text = useRef<HTMLTextAreaElement>(null);
+  const [saves, setSaves] = useState(0);
+  useEffect(() => {
+    if (editing) text.current?.focus();
+  }, [editing, item.id]);
+  // Fields the person has typed in keep their text; resetting after a save lets them follow other people's edits again.
+  useEffect(() => form.current?.reset(), [saves]);
   return (
     <aside className="inspector" aria-label={t('selection.title')}>
       <div className="inspector-heading">
@@ -29,7 +38,8 @@ export function Inspector({ item, onChange, onDelete, onDuplicate, editing, onFr
         </div>
       </div>
       <form
-        key={`${item.id}:${item.width}:${item.height}:${item.x}:${item.y}`}
+        key={item.id}
+        ref={form}
         onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
@@ -39,18 +49,19 @@ export function Inspector({ item, onChange, onDelete, onDuplicate, editing, onFr
             y: moved.y + Number(data.get('height')),
           });
           onChange({ ...resized, text: String(data.get('text') ?? item.text ?? '') });
+          setSaves((count) => count + 1);
         }}
       >
         {item.type !== 'image' && (
           <label>
             {t('selection.text')}
             <textarea
+              ref={text}
               id="object-text"
               name="text"
               rows={3}
               defaultValue={item.text ?? ''}
               maxLength={4000}
-              autoFocus={editing}
             />
           </label>
         )}

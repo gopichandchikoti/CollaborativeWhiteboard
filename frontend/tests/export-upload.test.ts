@@ -163,3 +163,30 @@ it('encodes all string attributes in SVG exports even if a server response viola
   expect(parsed.querySelector('script')).toBeNull();
   expect(parsed.querySelectorAll('rect')).toHaveLength(3);
 });
+
+it('shrinks a detailed photo until its PNG fits the server limit instead of refusing it', async () => {
+  const source = createCanvas(1600, 1200);
+  const context = source.getContext('2d');
+  const noise = context.createImageData(1600, 1200);
+  let seed = 1;
+  for (let index = 0; index < noise.data.length; index++) {
+    seed = (seed * 48271) % 2147483647;
+    noise.data[index] = index % 4 === 3 ? 255 : seed & 255;
+  }
+  context.putImageData(noise, 0, 0);
+  Object.defineProperty(source, 'close', { value: vi.fn() });
+  vi.stubGlobal(
+    'createImageBitmap',
+    vi.fn(async () => source),
+  );
+  rasterSetup();
+  const fetcher = vi.fn(
+    async (_path: string, _init: RequestInit) => new Response(JSON.stringify({ assetId: 'photo' })),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  const result = await uploadImage('export', new File(['synthetic'], 'photo.jpg', { type: 'image/jpeg' }));
+  const { data } = JSON.parse(String(fetcher.mock.calls[0][1].body)) as { data: string };
+  expect(Buffer.from(data, 'base64').length).toBeLessThanOrEqual(4194304);
+  expect(result.width).toBeGreaterThan(800);
+  expect(result.width / result.height).toBeCloseTo(4 / 3, 1);
+});

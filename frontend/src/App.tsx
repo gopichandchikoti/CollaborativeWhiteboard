@@ -25,6 +25,13 @@ export function App({ contentFallback = false }: { contentFallback?: boolean }) 
     setWorkspaces([]);
     setUser(nextUser);
   }, []);
+  const fail = useCallback(
+    (reason: unknown) => {
+      if (reason instanceof ApiError && reason.status === 401) changeUser(null);
+      setError(errorText(reason));
+    },
+    [changeUser],
+  );
   const refresh = useCallback(async () => {
     const generation = identityGeneration.current;
     const sequence = ++refreshSequence.current;
@@ -56,12 +63,12 @@ export function App({ contentFallback = false }: { contentFallback?: boolean }) 
     if (!user) return;
     let active = true;
     refresh().catch((reason) => {
-      if (active) setError(errorText(reason));
+      if (active) fail(reason);
     });
     return () => {
       active = false;
     };
-  }, [user, refresh]);
+  }, [user, refresh, fail]);
   function open(id: string | null) {
     history.pushState({}, '', id ? `?board=${encodeURIComponent(id)}` : '/');
     setBoardId(id);
@@ -79,8 +86,12 @@ export function App({ contentFallback = false }: { contentFallback?: boolean }) 
       await refresh();
       open(board.id);
     } catch (reason) {
-      setError(errorText(reason));
+      fail(reason);
     }
+  }
+  function signedIn(nextUser: User) {
+    setError('');
+    changeUser(nextUser);
   }
   async function logout() {
     try {
@@ -102,7 +113,7 @@ export function App({ contentFallback = false }: { contentFallback?: boolean }) 
     return (
       <>
         <ErrorNotice message={error} />
-        <AuthScreen onUser={changeUser} invitation={!!invitation} />
+        <AuthScreen onUser={signedIn} invitation={!!invitation} />
       </>
     );
   if (boardId)
@@ -113,7 +124,7 @@ export function App({ contentFallback = false }: { contentFallback?: boolean }) 
         user={user}
         onBack={() => {
           open(null);
-          void refresh().catch((reason) => setError(errorText(reason)));
+          void refresh().catch(fail);
         }}
       />
     );

@@ -15,5 +15,5 @@ for (const app of ['frontend', 'backend']) {
   }
 }
 const target = path.join(root, 'docs', 'third-party.json');
-fs.writeFileSync(target, JSON.stringify({ generatedOn: '2026-11-07', directDependencies: inventory }, null, 2) + '\n');
+fs.writeFileSync(target, JSON.stringify({ generatedOn: new Date().toISOString().slice(0, 10), directDependencies: inventory }, null, 2) + '\n');
 console.log(`Recorded ${inventory.length} direct dependency versions and declared licenses in docs/third-party.json`);

@@ -1,7 +1,8 @@
 import * as Y from 'yjs';
 import { z } from 'zod';
 import { BoardItem, Point } from '../types/board';
-import { canEdit, Role, roleSchema } from './contracts';
+import { api, ApiError } from './api';
+import { boardSchema, canEdit, Role, roleSchema } from './contracts';
 import { clearDrafts, readDraft, writeDraft } from './offline';
 import { compareItems } from './order';
 
@@ -207,6 +208,7 @@ export class BoardConnection {
     this.socket?.close(4004);
   }
   private closed(code: number) {
+    const refused = !this.synced;
     this.synced = false;
     if (this.stopped) return;
     if (code === 4003) {
@@ -224,7 +226,22 @@ export class BoardConnection {
     }
     this.status('offline');
     const delay = Math.min(15000, 500 * 2 ** this.retries++) + Math.random() * 300;
-    this.timer = setTimeout(() => this.connect(), delay);
+    this.timer = setTimeout(() => void this.reconnect(refused), delay);
+  }
+  /** Browsers hide why a connection was refused, so ask over HTTP whether this person still has access. */
+  private async reconnect(refused: boolean) {
+    const denied = refused && (await this.accessLost());
+    if (this.stopped) return;
+    if (denied) this.status('denied');
+    else this.connect();
+  }
+  private async accessLost() {
+    try {
+      await api(`boards/${this.boardId}`, boardSchema);
+      return false;
+    } catch (reason) {
+      return reason instanceof ApiError && [401, 404].includes(reason.status);
+    }
   }
   private send(update = Y.encodeStateAsUpdate(this.doc)) {
     if (!this.synced || this.socket?.readyState !== WebSocket.OPEN) return;

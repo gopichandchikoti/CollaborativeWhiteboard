@@ -98,6 +98,12 @@ export class CollaborationGateway implements OnModuleDestroy {
     room.peers.forEach((peer) => peer.socket.close(4004, 'boardRestored'));
     room.doc.destroy();
   }
+  /** Close code 1012 makes the browser reconnect by itself, which delivers the new role; other people keep editing. */
+  reconnectMember(boardId: string, userId: string) {
+    this.rooms.get(boardId)?.peers.forEach((peer) => {
+      if (peer.user.id === userId) peer.socket.close(1012, 'roleChanged');
+    });
+  }
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
     this.rooms.forEach((room) => {

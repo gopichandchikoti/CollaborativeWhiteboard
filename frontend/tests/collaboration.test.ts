@@ -190,3 +190,29 @@ it('reports failed durable backup writes without allowing edits after a terminal
   value.set({ ...note, id: 'not-allowed' });
   expect(value.snapshot().items).toHaveLength(count);
 });
+
+it.each([
+  [401, 'denied'],
+  [404, 'denied'],
+  [500, 'offline'],
+])('asks why a reconnection was refused: HTTP %s ends as %s', async (status, expected) => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({ code: 'synthetic' }), { status })),
+  );
+  const value = connection();
+  await value.start();
+  sockets[0].receive({ type: 'sync', data: encode(new Y.Doc()), role: 'owner', generation: 0 });
+  vi.useFakeTimers();
+  sockets[0].close(1006);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(sockets).toHaveLength(2);
+  expect(fetch).not.toHaveBeenCalled();
+  sockets[1].close(1006);
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(fetch).toHaveBeenCalledOnce();
+  if (expected === 'denied') {
+    expect(value.snapshot().status).toBe('denied');
+    expect(sockets).toHaveLength(2);
+  } else expect(sockets).toHaveLength(3);
+});
