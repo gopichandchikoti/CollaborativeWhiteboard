@@ -13,8 +13,7 @@ Contents: [Scope](#1-scope-and-acceptance), [Decisions](#2-decisions),
 
 Desktop-first private whiteboards for owners, editors, commenters and viewers, with essential touch editing.
 Keep the existing React / Vite / NestJS / Canvas architecture and ports 5603 / 5604. One Git repository at
-the application root owns the frontend/backend packages, docs, tools and CI. It is on unborn `main`, with
-source untracked and no remote. The original empty nested Git metadata is privately archived; no commits are made.
+the application root owns the frontend/backend packages, docs, tools and CI.
 
 Plan: durable/authenticated vertical slice; collaborative canvas; sharing/assets/comments/export/history;
 recovery/security/performance/accessibility validation; local launch.
@@ -149,14 +148,16 @@ The initial `sync` message includes base64 Yjs state, role and integer generatio
 contain base64 update bytes, monotonically increasing local `id`, and `generation`. Normal edits send deltas;
 reconnect sends merged full state. The server applies to an isolated candidate, validates roots/items/assets/
 limits, saves the durable snapshot, then broadcasts `update` and returns `ack {id}`. Rejected updates return
-`error` then close 4002. Access denial/revocation closes 4003; restore/role change/compaction closes 4004.
+`error` then close 4002. Access denial/revocation closes 4003; restore/compaction closes 4004. A role change
+closes only that member's connections with 1012, so their browser reconnects with the new role and nobody else stops.
 Every incoming message revalidates both session and board permissions; active sessions are also revalidated
 every five seconds. Presence packets have bounded finite x/y coordinates and server-attributed identity.
 Presence is never persisted as board content. Max 128 connections globally, 30 peers/room, 100 messages/second/peer, 2.8 MB transport
 payload, 2 MB encoded document, 5,000 objects and 4,000 points/stroke.
 Outbound queues are capped at 4 MB; slow readers must reconnect from durable state. Five-second ping/pong
-checks terminate peers that stop responding. Browsers expose failed upgrades as a generic transport error;
-reopening the board performs an authoritative HTTP permission check.
+checks terminate peers that stop responding. Browsers expose failed upgrades as a generic transport error, so
+after a refused reconnection the client asks `GET /boards/:id`: 401 or 404 ends as "Access changed", anything else retries.
+An expired session returns to sign-in, and the account's device draft is merged when the board is reopened.
 
 ## 7. Collaboration, failure and recovery
 
@@ -261,14 +262,14 @@ both source trees. No Sonar server is configured; no Sonar dashboard or full SAS
 | Capability | Acceptance / owner | Status / evidence | Remaining risk |
 | --- | --- | --- | --- |
 | Account and resource isolation | Auth, Boards, controllers | Verified real HTTP/SQLite tests | Public-host identity recovery out of scope |
-| Durable drawing | Canvas + documents + Storage | Verified pixel tests and database reopen | Human browser demonstration pending |
-| Two-client collaboration | Gateway + BoardConnection | Verified two WebSocket clients, merge/reconnect/undo tests | Literal two-browser test not run |
+| Durable drawing | Canvas + documents + Storage | Verified pixel tests and database reopen | Pen pressure and touch drawing untested |
+| Two-client collaboration | Gateway + BoardConnection | Verified two WebSocket clients, merge/reconnect/undo tests | Checked in one browser engine (Edge) |
 | Sharing and revocation | SharingController + ShareDialog | Verified one-use/expiry/role denial/revocation | Invitations stay local unless hosted |
 | Images/comments/history | ContentController + panels | Verified positive/negative API and component flows | No server malware scanner; raster-only validation |
 | Export | Canonical export API + exports.ts | Verified real PNG bytes, escaped/parsed self-contained SVG | PDF unsupported; browser download UI unverified |
 | Large board | Culling + native Canvas test | 1,200 objects, 120 pan/zoom render steps | Native CPU benchmark is not browser FPS/INP |
 | Accessibility | Controls, dialogs, structured objects | Semantic axe and keyboard/focus component checks | Visual contrast, real assistive tech and touch unverified |
-| CI | `.github/workflows/ci.yml` | YAML parsed; same commands executed locally | Hosted workflow unrun / root repository has no first commit |
+| CI | `.github/workflows/ci.yml` | Runs on every push and pull request | Backend and frontend only; browser journeys are not in CI |
 
 ## 12. Verification
 
@@ -325,6 +326,23 @@ publishable files confirms 115 unchanged; only this guide, README and the worksp
 The workspace parses as a single root and both retained dev tasks resolve to existing package scripts.
 `node tools/check-source.mjs` passes; frontend and proxied API health still return HTTP 200. Application
 test/build suites were not rerun for this Git/config/documentation change; the results above are historical.
+
+### 12.1 Browser check (2026-12-21)
+
+Edge on Windows, Node 22.13.1, two synthetic accounts in separate profiles and a throwaway database. Sections 14
+to 16 are dated November reviews; where they call browser checks or hosted CI unrun, this section is newer.
+
+| Journey | Before | After |
+| --- | --- | --- |
+| Type in a note while someone else moves it | Typed text was erased | Text kept, new position followed |
+| Owner changes one member's role | Everyone was disconnected, the owner included | Only that member reconnects, automatically |
+| Add a detailed 1.2 MB JPEG photo | Refused: "Check your input" | Added, shrunk to fit |
+| Draw a stroke of more than 4,000 points | Session ended; the stroke was lost | Saved, thinned |
+| Session expires while offline | "Offline" forever | Sign-in offered; offline note recovered |
+| Double-click a note | Text box not focused | Text box focused |
+| Click a note, then Undo | First Undo did nothing | Undo reverses the last edit |
+
+Not checked: other browsers, touch devices, screen readers, long sessions and public hosting.
 
 ## 13. Extension and recovery notes
 

@@ -91,3 +91,12 @@ describe('geometry and hit detection', () => {
     expect(hitItem({ ...pen, points: [start, start] }, start)).toBe(true);
   });
 });
+
+it('keeps a very long stroke within the 4,000 points the server accepts, from its first point to its last', () => {
+  let stroke = createDraft('pen', '#24332e', { x: 0, y: 0 });
+  for (let index = 1; index <= 10000; index++) stroke = updateDraft(stroke, { x: 0, y: 0 }, { x: index, y: index % 7 });
+  expect(stroke.points!.length).toBeLessThanOrEqual(4000);
+  expect(stroke.points![0]).toEqual({ x: 0, y: 0 });
+  expect(stroke.points!.at(-1)).toEqual({ x: 10000, y: 10000 % 7 });
+  expect(stroke).toMatchObject({ x: 0, y: 0, width: 10000, height: 6 });
+});

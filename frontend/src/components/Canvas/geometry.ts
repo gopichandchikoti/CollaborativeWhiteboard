@@ -1,5 +1,8 @@
 import { BoardItem, DrawingTool, Point } from '../../types/board';
 
+/** The server refuses longer strokes, so a longer one is thinned while it is drawn. */
+const MAX_POINTS = 4000;
+
 export function createDraft(type: DrawingTool, color: string, start: Point): BoardItem {
   return {
     id: crypto.randomUUID(),
@@ -19,6 +22,7 @@ export function updateDraft(item: BoardItem, start: Point, end: Point): BoardIte
     const points = item.points?.length ? item.points : [start];
     const last = points[points.length - 1];
     if (last.x === end.x && last.y === end.y) return item;
+    const kept = points.length < MAX_POINTS ? points : points.filter((_, index) => index % 2 === 0);
     const x = Math.min(item.x, end.x);
     const y = Math.min(item.y, end.y);
     return {
@@ -27,7 +31,7 @@ export function updateDraft(item: BoardItem, start: Point, end: Point): BoardIte
       y,
       width: Math.max(item.x + item.width, end.x) - x,
       height: Math.max(item.y + item.height, end.y) - y,
-      points: [...points, end],
+      points: [...kept, end],
     };
   }
   return {

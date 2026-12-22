@@ -27,7 +27,7 @@ export class SharingController {
     @Body() body: unknown,
   ) {
     const result = this.sharing.role(this.auth.user(request).id, id, userId, body);
-    this.gateway.closeBoard(id);
+    this.gateway.reconnectMember(id, userId);
     return result;
   }
   @Delete('boards/:id/members/:userId') revoke(

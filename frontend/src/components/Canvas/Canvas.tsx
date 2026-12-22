@@ -159,6 +159,13 @@ export const Canvas: React.FC<CanvasProps> = ({
     return active.item;
   };
 
+  /** A click that only selects returns the original, because saving it would take up an undo step. */
+  const finishInteraction = (active: Interaction, point: Point) => {
+    const { original, start } = active;
+    if (original && point.x === start.x && point.y === start.y) return original;
+    return finishDraft(updateInteraction(active, point));
+  };
+
   const handlePointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const active = interaction.current;
     const point = getPoint(event);
@@ -192,8 +199,8 @@ export const Canvas: React.FC<CanvasProps> = ({
     }
     const active = interaction.current;
     if (!active || event.pointerId !== active.pointerId) return;
-    const item = finishDraft(updateInteraction(active, getPoint(event)));
-    onCommit?.(item);
+    const item = finishInteraction(active, getPoint(event));
+    if (item !== active.original) onCommit?.(item);
     setItems((previous) =>
       active.original ? previous.map((existing) => (existing.id === item.id ? item : existing)) : [...previous, item],
     );

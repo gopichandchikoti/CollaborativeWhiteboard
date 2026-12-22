@@ -4,8 +4,9 @@ A private infinite canvas with real multi-user editing and durable server storag
 TypeScript, Vite, NestJS, Yjs and SQLite. Desktop web first, with responsive controls for smaller screens.
 Version **1.0.0**. Windows / Node 22.23.4 verified locally; other operating systems are not verified.
 
-Security review: the installed Node 22.13.1 is behind current security patches. Use a maintained patched
-runtime before public use; the latest Node 22.x release checked on 2026-11-07 is
+![A shared retrospective board with a collaborator's live cursor](docs/screenshot.png)
+
+Use a patched Node runtime: CI and `.nvmrc` use
 [22.23.4](https://nodejs.org/en/blog/release/v22.23.4). Package audit results do not cover the Node binary.
 See the [current application audit](docs/architecture.md#15-current-application-audit-2026-11-07)
 and [proposed agent-standard refinements](docs/architecture.md#16-proposed-agent-standard-refinements-awaiting-owner-approval).
@@ -20,8 +21,8 @@ existing 12-character passwords remain usable for sign-in.
 The app runs on this computer only. Invitation links work in another browser/profile on the same computer.
 
 The previous application was a drawing scaffold. This build adds the real persistence, authentication,
-authorization and collaboration workflows. Browser visual verification was unavailable and the user chose
-API and automated component verification; no screenshot or full WCAG conformance claim is provided.
+authorization and collaboration workflows. The main two-person journeys were checked in a real browser on
+2026-12-21 ([results](docs/architecture.md#121-browser-check-2026-12-21)); no full WCAG conformance claim is made.
 
 ## Features
 
@@ -131,10 +132,7 @@ controllers adapt HTTP identity and responses.
 The native renderer benchmark runs separately from coverage, with its original 32 ms p95 budget; parallel
 instrumentation can distort timings. The component suite uses four workers and separates long UI workflows.
 CI is defined for pushes, PRs and manual runs with frozen installs, the same gates, audits and duplication
-checks. Action SHAs were verified against official Git references on 2026-11-07. Hosted CI has not been run:
-the root Git repository has no commits or remote, and this work does not commit or publish.
-Weekly npm/action update configuration is included for future hosted use. The original changed source files
-were preserved under `.local-run/pre-completion-source-20261107/` before applying the implementation.
+checks. Actions are pinned to full commit SHAs, and Dependabot proposes npm and action updates.
 
 ## Data, backup and recovery
 
@@ -170,7 +168,7 @@ backend/src/               HTTP adapters, domain services, storage and WebSocket
 backend/tests/             Real SQLite / HTTP / WebSocket and recovery tests
 tools/                    Local lifecycle, backup and verification helpers
 docs/architecture.md       Decisions, contracts, threat model, traceability and evidence
-.github/workflows/ci.yml   Unpublished verification workflow
+.github/workflows/ci.yml   Checks for every push and pull request
 ```
 
 Open the **CollaborativeWhiteboard folder** in VS Code, or open the supplied `.code-workspace` file.
@@ -179,26 +177,6 @@ package paths. If an already-open window still shows the former Frontend/Backend
 workspace or use **File > Open Folder** and choose CollaborativeWhiteboard, then reload the window if needed.
 Source Control should show one repository. Package-level `.gitignore` files are ignore rules, not repositories.
 
-On 2026-11-07 the two empty nested repositories were consolidated into this root repository. They had no
-commits, staged files or remotes. Their complete Git metadata was archived under the ignored
-`.local-run/git-consolidation-*/frontend-git` and `backend-git` directories for recovery; application source
-and local data were preserved. Do not copy that metadata back into the package folders during normal use.
-
-There is no first commit or remote yet. To publish the whole application, create an empty remote repository,
-then run these commands **from CollaborativeWhiteboard**, replacing the example URL with your repository URL:
-
-```powershell
-git add .
-git status
-git commit -m "Initial Collaborative Whiteboard application"
-git remote add origin https://github.com/YOUR_USERNAME/CollaborativeWhiteboard.git
-git push -u origin main
-```
-
-Review the staged file list before committing. Dependencies, build outputs, local runtime/backup files,
-databases and `.env` secrets are ignored; safe `.env.example` files remain versioned.
-The consolidation did not stage, commit, configure a remote or push anything.
-
 ## Limits and troubleshooting
 
 - This is a single-process local deployment, not an Internet-hosted multi-tenant service. Before hosting:
@@ -206,15 +184,14 @@ The consolidation did not stage, commit, configure a remote or push anything.
   server. PostgreSQL/object storage and horizontal pubsub remain deployment options described in the ADR.
 - Limits: 500 boards/account, 100 workspaces/account, 5,000 objects/board, 2 MB encoded CRDT state,
   4,000 points/stroke, 4,000 text characters/object, 100 images and 200 comments/board, 20 checkpoints.
-  Image files are limited to 4 MB, converted to PNG and downscaled to 2,048 pixels in the browser; the server
+  Image files are limited to 4 MB, converted to PNG and downscaled to 2,048 pixels in the browser, or further
+  when a detailed photo would make a PNG over 4 MB; longer strokes are thinned to 4,000 points. The server
   decodes and checks PNGs up to 4,096 pixels per dimension. PNG export is capped at 4,096 pixels per side.
 - At most 10 live sessions/account, 100 pending invitations and 100 members/board. Password hashing admits
   two concurrent operations with no waiting queue; saturation returns a retryable rate-limit error. Ordinary
   JSON requests are capped at 16 KiB, raster upload JSON at 6 MiB; compressed request bodies are refused.
 - HTML delivers CSP and framing/nosniff/referrer/permission protections in dev and built preview. A public
   static host needs its own verified HTTP header configuration. Vite's dev server is not a production host.
-- This audit did not restart the existing backend process; restart it through the documented local lifecycle
-  when ready to load the rebuilt hardening changes. Existing accounts, boards and database schema are preserved.
 - Connectors are geometric arrows; they are not bound to moving shapes. Frames are visual containers,
   not nested group transforms. No pressure-sensitive pen, rich text, rotation, multi-selection or pinch gestures.
 - English content is provided. The adapter supports locale fallback, parity, interpolation and RTL direction;
@@ -230,7 +207,6 @@ The consolidation did not stage, commit, configure a remote or push anything.
 Create an account/workspace/board; draw and edit text; move/resize/undo; open the same board in two browser
 profiles and invite the second account; compare edits and presence; disconnect/reconnect one client; refresh
 and restart to check persistence; test viewer denial, comment resolution, checkpoint restore and PNG/SVG export.
-The API/component equivalents have run; a human browser demonstration remains to be performed.
 
 ## Third-party notices
 
